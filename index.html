@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Practical Quiz 2 - Ocean Glass Dining Room</title>
+  <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+
+  <!-- Small helper: paints wood grain, sand, rug rings and sea paintings on a canvas
+       and uses it as a texture (no image files and no 3D models are used). -->
+  <script>
+    (function () {
+      var THREE = AFRAME.THREE;
+      var seed = 7;
+      function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+
+      var paint = {
+        wood: function (g, w, h, a, b) {
+          g.fillStyle = a; g.fillRect(0, 0, w, h);
+          for (var i = 0; i < 110; i++) {
+            var y = rnd() * h;
+            g.globalAlpha = 0.12 + rnd() * 0.25;
+            g.strokeStyle = b; g.lineWidth = 1 + rnd() * 3;
+            g.beginPath(); g.moveTo(0, y);
+            for (var x = 0; x <= w; x += 32) { g.lineTo(x, y + Math.sin(x * 0.015 + i) * 7); }
+            g.stroke();
+          }
+          for (var j = 0; j < 40; j++) {
+            g.globalAlpha = 0.07; g.strokeStyle = '#ffffff'; g.lineWidth = 1 + rnd() * 2;
+            var yy = rnd() * h; g.beginPath(); g.moveTo(0, yy);
+            for (var xx = 0; xx <= w; xx += 32) { g.lineTo(xx, yy + Math.sin(xx * 0.02 + j) * 5); }
+            g.stroke();
+          }
+          g.globalAlpha = 1;
+        },
+        rings: function (g, w, h, a, b) {
+          g.fillStyle = a; g.fillRect(0, 0, w, h);
+          for (var i = 8; i >= 1; i--) {
+            g.fillStyle = (i % 2) ? a : b;
+            g.beginPath(); g.arc(w / 2, h / 2, i * 31, 0, Math.PI * 2); g.fill();
+          }
+          g.strokeStyle = '#d4af37'; g.lineWidth = 5;
+          g.beginPath(); g.arc(w / 2, h / 2, 5 * 31 + 15, 0, Math.PI * 2); g.stroke();
+          g.fillStyle = '#d4af37';
+          g.beginPath(); g.arc(w / 2, h / 2, 16, 0, Math.PI * 2); g.fill();
+        },
+        sand: function (g, w, h, a, b) {
+          g.fillStyle = a; g.fillRect(0, 0, w, h);
+          g.strokeStyle = b; g.lineWidth = 2;
+          for (var i = 0; i < 40; i++) {
+            var y = rnd() * h; g.globalAlpha = 0.25;
+            g.beginPath(); g.moveTo(0, y);
+            for (var x = 0; x <= w; x += 24) { g.lineTo(x, y + Math.sin(x * 0.03 + i) * 6); }
+            g.stroke();
+          }
+          for (var k = 0; k < 2500; k++) {
+            g.globalAlpha = 0.25; g.fillStyle = rnd() > 0.5 ? '#fff4d6' : '#b89b6a';
+            g.fillRect(rnd() * w, rnd() * h, 2, 2);
+          }
+          g.globalAlpha = 1;
+        },
+        label: function (g, w, h, a, b, d) {
+          g.fillStyle = a; g.fillRect(0, 0, w, h);
+          g.fillStyle = b; g.fillRect(0, 0, w, h * 0.07); g.fillRect(0, h * 0.93, w, h * 0.07);
+          g.textAlign = 'center'; g.textBaseline = 'middle';
+          var size = h * 0.5;
+          g.font = 'bold ' + size + 'px Arial, Helvetica, sans-serif';
+          while (g.measureText(d.text).width > w * 0.62 && size > 10) {
+            size -= 4; g.font = 'bold ' + size + 'px Arial, Helvetica, sans-serif';
+          }
+          g.fillStyle = b; g.fillText(d.text, w / 2, h * 0.42);
+          var sub = h * 0.16;
+          g.font = 'bold ' + sub + 'px Arial, Helvetica, sans-serif';
+          while (g.measureText(d.sub).width > w * 0.58 && sub > 8) {
+            sub -= 2; g.font = 'bold ' + sub + 'px Arial, Helvetica, sans-serif';
+          }
+          g.fillStyle = d.c; g.fillText(d.sub, w / 2, h * 0.76);
+        },
+        sea: function (g, w, h, a, b) {
+          var hz = h * 0.55;
+          var sky = g.createLinearGradient(0, 0, 0, hz);
+          sky.addColorStop(0, a); sky.addColorStop(1, '#ffe3b8');
+          g.fillStyle = sky; g.fillRect(0, 0, w, hz);
+          var sx = w * 0.68, sy = hz - 18;
+          var rg = g.createRadialGradient(sx, sy, 5, sx, sy, 190);
+          rg.addColorStop(0, 'rgba(255,250,210,1)');
+          rg.addColorStop(0.25, 'rgba(255,225,160,0.7)');
+          rg.addColorStop(1, 'rgba(255,225,160,0)');
+          g.fillStyle = rg; g.fillRect(0, 0, w, hz);
+          g.fillStyle = '#fffbe0'; g.beginPath(); g.arc(sx, sy, 34, 0, Math.PI * 2); g.fill();
+          var sea = g.createLinearGradient(0, hz, 0, h);
+          sea.addColorStop(0, '#ffcf94'); sea.addColorStop(0.25, '#7fc3dd'); sea.addColorStop(1, b);
+          g.fillStyle = sea; g.fillRect(0, hz, w, h - hz);
+          for (var i = 0; i < 40; i++) {
+            var y = hz + 4 + i * (h - hz) / 40, bw = 20 + i * 3;
+            g.globalAlpha = 0.5; g.fillStyle = '#fff3c4';
+            g.fillRect(sx - bw / 2 + (rnd() - 0.5) * 20, y, bw, 3);
+          }
+          for (var j = 0; j < 60; j++) {
+            g.globalAlpha = 0.18; g.fillStyle = rnd() > 0.5 ? '#ffffff' : '#0b4f78';
+            g.fillRect(rnd() * w, hz + 8 + rnd() * (h - hz - 8), 30 + rnd() * 60, 2);
+          }
+          g.globalAlpha = 1;
+          var bx = w * 0.28, by = hz + 14;
+          g.fillStyle = '#5c3a1a'; g.beginPath();
+          g.moveTo(bx - 42, by); g.lineTo(bx + 42, by); g.lineTo(bx + 28, by + 14); g.lineTo(bx - 28, by + 14); g.fill();
+          g.fillStyle = '#fffaf0';
+          g.beginPath(); g.moveTo(bx, by - 84); g.lineTo(bx, by - 4); g.lineTo(bx - 36, by - 4); g.fill();
+          g.beginPath(); g.moveTo(bx + 5, by - 66); g.lineTo(bx + 5, by - 4); g.lineTo(bx + 36, by - 4); g.fill();
+        }
+      };
+
+      AFRAME.registerComponent('tex', {
+        schema: { type: { default: 'wood' }, a: { default: '#8b5a2b' }, b: { default: '#5c3a1a' }, c: { default: '#333333' }, text: { default: '' }, sub: { default: '' }, rx: { default: 1 }, ry: { default: 1 } },
+        init: function () {
+          var el = this.el, d = this.data;
+          function apply() {
+            var mesh = el.getObject3D('mesh');
+            if (!mesh) { return; }
+            var c = document.createElement('canvas');
+            c.width = d.type === 'sea' ? 768 : 512; c.height = d.type === 'label' ? 256 : 512;
+            paint[d.type](c.getContext('2d'), c.width, c.height, d.a, d.b, d);
+            var t = new THREE.CanvasTexture(c);
+            t.wrapS = t.wrapT = THREE.RepeatWrapping;
+            t.repeat.set(d.rx, d.ry);
+            if (THREE.SRGBColorSpace) { t.colorSpace = THREE.SRGBColorSpace; }
+            mesh.material.map = t;
+            mesh.material.color.set('#ffffff');
+            mesh.material.needsUpdate = true;
+          }
+          if (el.getObject3D('mesh')) { apply(); }
+          else {
+            el.addEventListener('object3dset', function h(e) {
+              if (e.detail.type === 'mesh') { el.removeEventListener('object3dset', h); apply(); }
+            });
+          }
+        }
+      });
+    })();
+  </script>
+</head>
+<body>
+  <a-scene shadow="type: pcfsoft" fog="type: exponential; color: #d9f0fa; density: 0.012">
+
+    <!-- ===== LIGHTING ===== -->
+    <a-entity light="type: ambient; color: #eaf6ff; intensity: 1"></a-entity>
+    <a-entity id="lightTarget" position="0 0 -3"></a-entity>
+    <a-entity position="-3 4 0"
+      light="type: directional; color: #fff0d2; intensity: 1; castShadow: true; target: #lightTarget;
+             shadowMapWidth: 2048; shadowMapHeight: 2048;
+             shadowCameraLeft: -6; shadowCameraRight: 6; shadowCameraTop: 6; shadowCameraBottom: -6;
+             shadowCameraFar: 20"></a-entity>
+
+    <!-- ===== ROOM: GLASS FLOOR ===== -->
+    <a-plane position="0 0 -1.5" rotation="-90 0 0" width="10" height="9"
+      material="color: #9fdcf2; opacity: 0.3; transparent: true; metalness: 0.2; roughness: 0.05; depthWrite: false"
+      shadow="receive: true"></a-plane>
+
+    <!-- ===== ROOM: WALLS (pearl white) ===== -->
+    <a-box position="0 1.5 -6.05" width="10" height="3" depth="0.1" color="#f6f1e7" shadow="receive: true"></a-box>
+    <a-box position="-5.05 1.5 -1.5" width="0.1" height="3" depth="9" color="#f3ede0" shadow="receive: true"></a-box>
+    <a-box position="5.05 1.5 -1.5" width="0.1" height="3" depth="9" color="#f3ede0" shadow="receive: true"></a-box>
+    <a-box position="0 1.5 3.05" width="10" height="3" depth="0.1" color="#f6f1e7"></a-box>
+    <!-- Lower wall panels and rails -->
+    <a-box position="0 0.5 -5.99" width="10" height="1" depth="0.02" color="#e6dccb"></a-box>
+    <a-box position="0 1.0 -5.985" width="10" height="0.05" depth="0.03" color="#ffffff"></a-box>
+    <a-box position="-4.99 0.5 -1.5" width="0.02" height="1" depth="9" color="#e6dccb"></a-box>
+    <a-box position="-4.985 1.0 -1.5" width="0.03" height="0.05" depth="9" color="#ffffff"></a-box>
+    <a-box position="4.99 0.5 -1.5" width="0.02" height="1" depth="9" color="#e6dccb"></a-box>
+    <a-box position="4.985 1.0 -1.5" width="0.03" height="0.05" depth="9" color="#ffffff"></a-box>
+    <!-- Baseboards -->
+    <a-box position="0 0.06 -5.975" width="10" height="0.12" depth="0.05" color="#ffffff"></a-box>
+    <a-box position="-4.975 0.06 -1.5" width="0.05" height="0.12" depth="9" color="#ffffff"></a-box>
+    <a-box position="4.975 0.06 -1.5" width="0.05" height="0.12" depth="9" color="#ffffff"></a-box>
+
+    <!-- ===== ROOM: SEA-BLUE CEILING WITH GLOWING LIGHTS ===== -->
+    <a-plane position="0 3 -1.5" rotation="90 0 0" width="10" height="9" color="#2a8fbd"></a-plane>
+    <a-circle position="0 2.995 -3" rotation="90 0 0" radius="3.2"
+      material="color: #5cc8ea; opacity: 0.45; transparent: true; shader: flat; depthWrite: false"></a-circle>
+    <!-- Crown moulding and glowing cove light around the ceiling -->
+    <a-box position="0 2.9 -5.95" width="10" height="0.1" depth="0.1" color="#ffffff"></a-box>
+    <a-box position="-4.95 2.9 -1.5" width="0.1" height="0.1" depth="9" color="#ffffff"></a-box>
+    <a-box position="4.95 2.9 -1.5" width="0.1" height="0.1" depth="9" color="#ffffff"></a-box>
+    <a-box position="0 2.9 2.95" width="10" height="0.1" depth="0.1" color="#ffffff"></a-box>
+    <a-box position="0 2.97 -5.9" width="10" height="0.04" depth="0.2" material="color: #c9f6ff; emissive: #c9f6ff; emissiveIntensity: 1"></a-box>
+    <a-box position="-4.9 2.97 -1.5" width="0.2" height="0.04" depth="9" material="color: #c9f6ff; emissive: #c9f6ff; emissiveIntensity: 1"></a-box>
+    <a-box position="4.9 2.97 -1.5" width="0.2" height="0.04" depth="9" material="color: #c9f6ff; emissive: #c9f6ff; emissiveIntensity: 1"></a-box>
+    <a-box position="0 2.97 2.9" width="10" height="0.04" depth="0.2" material="color: #c9f6ff; emissive: #c9f6ff; emissiveIntensity: 1"></a-box>
+    <!-- Ceiling downlights -->
+    <a-circle position="-3 2.99 -1" rotation="90 0 0" radius="0.15" material="color: #ffffff; emissive: #ffffff; emissiveIntensity: 1"></a-circle>
+    <a-circle position="3 2.99 -1" rotation="90 0 0" radius="0.15" material="color: #ffffff; emissive: #ffffff; emissiveIntensity: 1"></a-circle>
+    <a-circle position="-3 2.99 -5" rotation="90 0 0" radius="0.15" material="color: #ffffff; emissive: #ffffff; emissiveIntensity: 1"></a-circle>
+    <a-circle position="3 2.99 -5" rotation="90 0 0" radius="0.15" material="color: #ffffff; emissive: #ffffff; emissiveIntensity: 1"></a-circle>
+    <a-circle position="-3 2.98 -1" rotation="90 0 0" radius="0.32" material="color: #ffffff; opacity: 0.22; transparent: true; shader: flat; depthWrite: false"></a-circle>
+    <a-circle position="3 2.98 -1" rotation="90 0 0" radius="0.32" material="color: #ffffff; opacity: 0.22; transparent: true; shader: flat; depthWrite: false"></a-circle>
+    <a-circle position="-3 2.98 -5" rotation="90 0 0" radius="0.32" material="color: #ffffff; opacity: 0.22; transparent: true; shader: flat; depthWrite: false"></a-circle>
+    <a-circle position="3 2.98 -5" rotation="90 0 0" radius="0.32" material="color: #ffffff; opacity: 0.22; transparent: true; shader: flat; depthWrite: false"></a-circle>
+
+    <!-- ===== UNDER THE GLASS: THE SEA ===== -->
+    <!-- Deep-blue walls under the floor and the sandy sea bed -->
+    <a-box position="0 -1.3 -6.05" width="10.2" height="2.6" depth="0.1" color="#0b5a85"></a-box>
+    <a-box position="-5.05 -1.3 -1.5" width="0.1" height="2.6" depth="9" color="#0b5a85"></a-box>
+    <a-box position="5.05 -1.3 -1.5" width="0.1" height="2.6" depth="9" color="#0b5a85"></a-box>
+    <a-box position="0 -1.3 3.05" width="10.2" height="2.6" depth="0.1" color="#0b5a85"></a-box>
+    <a-plane position="0 -2.5 -1.5" rotation="-90 0 0" width="10" height="9" tex="type: sand; a: #dcbf84; b: #b08f58; rx: 3; ry: 3"></a-plane>
+    <!-- Soft shafts of light in the water -->
+    <a-box position="-3.2 -1.25 -4" width="0.4" height="2.5" depth="0.01" rotation="0 20 12" material="color: #bff0ff; opacity: 0.12; transparent: true; shader: flat; side: double; depthWrite: false"></a-box>
+    <a-box position="-1.2 -1.25 -1.5" width="0.5" height="2.5" depth="0.01" rotation="0 -15 12" material="color: #bff0ff; opacity: 0.1; transparent: true; shader: flat; side: double; depthWrite: false"></a-box>
+    <a-box position="1.5 -1.25 -4.5" width="0.4" height="2.5" depth="0.01" rotation="0 10 12" material="color: #bff0ff; opacity: 0.12; transparent: true; shader: flat; side: double; depthWrite: false"></a-box>
+    <a-box position="3.3 -1.25 -2" width="0.5" height="2.5" depth="0.01" rotation="0 -25 12" material="color: #bff0ff; opacity: 0.1; transparent: true; shader: flat; side: double; depthWrite: false"></a-box>
+    <a-box position="0.2 -1.25 0.5" width="0.4" height="2.5" depth="0.01" rotation="0 5 12" material="color: #bff0ff; opacity: 0.09; transparent: true; shader: flat; side: double; depthWrite: false"></a-box>
+
+    <!-- ===== WALL PAINTINGS (painted on a canvas, no images) ===== -->
+    <!-- Back wall, left -->
+    <a-box position="-2.2 1.8 -5.98" width="1.3" height="0.9" depth="0.04" color="#b08d57" metalness="0.6" roughness="0.4"></a-box>
+    <a-plane position="-2.2 1.8 -5.955" width="1.15" height="0.75" tex="type: sea; a: #9ad0f0; b: #1f7fae"></a-plane>
+    <!-- Back wall, right -->
+    <a-box position="2.2 1.8 -5.98" width="1.3" height="0.9" depth="0.04" color="#b08d57" metalness="0.6" roughness="0.4"></a-box>
+    <a-plane position="2.2 1.8 -5.955" width="1.15" height="0.75" tex="type: sea; a: #f4a9a8; b: #2c5f9e"></a-plane>
+    <!-- Left wall -->
+    <a-box position="-4.98 1.8 -3" rotation="0 90 0" width="1.3" height="0.9" depth="0.04" color="#b08d57" metalness="0.6" roughness="0.4"></a-box>
+    <a-plane position="-4.955 1.8 -3" rotation="0 90 0" width="1.15" height="0.75" tex="type: sea; a: #b5dcf5; b: #1b6f9e"></a-plane>
+    <!-- Right wall -->
+    <a-box position="4.98 1.8 -3" rotation="0 -90 0" width="1.3" height="0.9" depth="0.04" color="#b08d57" metalness="0.6" roughness="0.4"></a-box>
+    <a-plane position="4.955 1.8 -3" rotation="0 -90 0" width="1.15" height="0.75" tex="type: sea; a: #c3b5f0; b: #27608f"></a-plane>
+
+    <!-- ===== PLANTS ===== -->
+    <a-cone position="3.8 0.15 -5.3" radius-bottom="0.15" radius-top="0.2" height="0.3" color="#f4efe6"></a-cone>
+    <a-cylinder position="3.8 0.3 -5.3" radius="0.19" height="0.02" color="#3e2a1a"></a-cylinder>
+    <a-sphere position="3.8 0.6 -5.3" radius="0.22" scale="1 1.4 1" color="#5faa5a" roughness="0.9"></a-sphere>
+    <a-sphere position="3.65 0.75 -5.3" radius="0.15" scale="1 1.4 1" color="#78c273" roughness="0.9"></a-sphere>
+    <a-sphere position="3.95 0.8 -5.3" radius="0.15" scale="1 1.4 1" color="#4a9a4f" roughness="0.9"></a-sphere>
+    <a-cone position="-4.2 0.15 -5.0" radius-bottom="0.15" radius-top="0.2" height="0.3" color="#f4efe6"></a-cone>
+    <a-cylinder position="-4.2 0.3 -5.0" radius="0.19" height="0.02" color="#3e2a1a"></a-cylinder>
+    <a-sphere position="-4.2 0.6 -5.0" radius="0.22" scale="1 1.4 1" color="#6bb865" roughness="0.9"></a-sphere>
+    <a-sphere position="-4.05 0.78 -5.0" radius="0.14" scale="1 1.4 1" color="#85cc7f" roughness="0.9"></a-sphere>
+
+    <!-- ===== RUG (ocean rings) ===== -->
+    <a-circle position="0 0.012 -3" rotation="-90 0 0" radius="1.8" tex="type: rings; a: #f4ecd8; b: #8fcbe0" shadow="receive: true"></a-circle>
+    <a-ring position="0 0.014 -3" rotation="-90 0 0" radius-inner="1.8" radius-outer="1.85" color="#d4af37"></a-ring>
+
+    <!-- ===== HANGING LAMP ===== -->
+    <a-cylinder position="0 2.69 -3" radius="0.005" height="0.62" color="#222222"></a-cylinder>
+    <a-sphere position="0 2.1 -3" radius="0.28" theta-length="90" material="side: double; color: #f3e2b3; metalness: 0.5; roughness: 0.3"></a-sphere>
+    <a-sphere position="0 2.0 -3" radius="0.07" material="color: #fff2b0; emissive: #fff2b0; emissiveIntensity: 1"></a-sphere>
+    <a-sphere position="0 2.0 -3" radius="0.3" material="color: #ffe9a8; opacity: 0.16; transparent: true; shader: flat; depthWrite: false"></a-sphere>
+
+    <!-- ===== FURNITURE AND OBJECTS (cast and receive shadows) ===== -->
+    <a-entity id="furniture">
+
+      <!-- Table top (wood grain) -->
+      <a-box position="0 0.75 -3" width="2" height="0.1" depth="1" tex="type: wood; a: #9a6234; b: #4a2c12" roughness="0.5"></a-box>
+      <!-- Table frame under the top -->
+      <a-box position="0 0.66 -3.4" width="1.8" height="0.08" depth="0.03" color="#5a3a1c"></a-box>
+      <a-box position="0 0.66 -2.6" width="1.8" height="0.08" depth="0.03" color="#5a3a1c"></a-box>
+      <a-box position="0.9 0.66 -3" width="0.03" height="0.08" depth="0.8" color="#5a3a1c"></a-box>
+      <a-box position="-0.9 0.66 -3" width="0.03" height="0.08" depth="0.8" color="#5a3a1c"></a-box>
+      <!-- Table legs -->
+      <a-cylinder position="-0.9 0.35 -3.4" radius="0.05" height="0.7" color="#4a2c12"></a-cylinder>
+      <a-cylinder position="0.9 0.35 -3.4" radius="0.05" height="0.7" color="#4a2c12"></a-cylinder>
+      <a-cylinder position="-0.9 0.35 -2.6" radius="0.05" height="0.7" color="#4a2c12"></a-cylinder>
+      <a-cylinder position="0.9 0.35 -2.6" radius="0.05" height="0.7" color="#4a2c12"></a-cylinder>
+
+      <!-- Table mat and sea-blue runner -->
+      <a-box position="0 0.802 -3" width="1.7" height="0.004" depth="0.8" color="#f7f1e3"></a-box>
+      <a-box position="0 0.803 -3" width="1.7" height="0.004" depth="0.3" color="#2a8fbd"></a-box>
+
+      <!-- Milo tin -->
+      <a-cylinder position="-0.5 0.95 -3" radius="0.12" height="0.3" color="#2e7d32" metalness="0.4" roughness="0.4"></a-cylinder>
+      <a-cylinder position="-0.5 0.805 -3" radius="0.125" height="0.01" color="#1b5e20" metalness="0.5" roughness="0.4"></a-cylinder>
+      <a-cylinder position="-0.5 1.1075 -3" radius="0.125" height="0.015" color="#c62828" metalness="0.5" roughness="0.4"></a-cylinder>
+      <!-- Milo label: a curved band painted with the name (wraps around the tin) -->
+      <a-cylinder position="-0.5 0.95 -3" radius="0.1215" height="0.15" theta-start="-70" theta-length="140" open-ended="true"
+        material="side: double; roughness: 0.6" tex="type: label; a: #fff8e7; b: #1b5e20; c: #c62828; text: MILO; sub: ENERGY FOOD DRINK"></a-cylinder>
+
+      <!-- Milk tin -->
+      <a-cylinder position="-0.1 0.925 -3" radius="0.12" height="0.25" color="#757575" metalness="0.6" roughness="0.35"></a-cylinder>
+      <a-cylinder position="-0.1 0.805 -3" radius="0.125" height="0.01" color="#424242" metalness="0.6" roughness="0.35"></a-cylinder>
+      <a-cylinder position="-0.1 1.055 -3" radius="0.125" height="0.01" color="#424242" metalness="0.6" roughness="0.35"></a-cylinder>
+      <!-- Milk label: a curved band painted with the name (wraps around the tin) -->
+      <a-cylinder position="-0.1 0.925 -3" radius="0.1215" height="0.13" theta-start="-70" theta-length="140" open-ended="true"
+        material="side: double; roughness: 0.6" tex="type: label; a: #fff8e7; b: #1565c0; c: #424242; text: MILK; sub: EVAPORATED MILK"></a-cylinder>
+
+      <!-- Cup 1 with saucer, drink, rim and handle -->
+      <a-cylinder position="0.5 0.805 -2.75" radius="0.08" height="0.01" color="#ffffff" roughness="0.2"></a-cylinder>
+      <a-cylinder position="0.5 0.86 -2.75" radius="0.05" height="0.1" color="#ffffff" roughness="0.2"></a-cylinder>
+      <a-circle position="0.5 0.911 -2.75" rotation="-90 0 0" radius="0.045" color="#3e2723"></a-circle>
+      <a-torus position="0.5 0.91 -2.75" rotation="-90 0 0" radius="0.05" radius-tubular="0.004" color="#ffffff"></a-torus>
+      <a-torus position="0.55 0.86 -2.75" rotation="0 0 -90" arc="180" radius="0.03" radius-tubular="0.008" color="#ffffff"></a-torus>
+
+      <!-- Cup 2 with saucer, drink, rim and handle -->
+      <a-cylinder position="0.5 0.805 -3.25" radius="0.08" height="0.01" color="#ffffff" roughness="0.2"></a-cylinder>
+      <a-cylinder position="0.5 0.86 -3.25" radius="0.05" height="0.1" color="#ffffff" roughness="0.2"></a-cylinder>
+      <a-circle position="0.5 0.911 -3.25" rotation="-90 0 0" radius="0.045" color="#3e2723"></a-circle>
+      <a-torus position="0.5 0.91 -3.25" rotation="-90 0 0" radius="0.05" radius-tubular="0.004" color="#ffffff"></a-torus>
+      <a-torus position="0.55 0.86 -3.25" rotation="0 0 -90" arc="180" radius="0.03" radius-tubular="0.008" color="#ffffff"></a-torus>
+
+      <!-- Vase with colourful flowers -->
+      <a-cylinder position="0.85 0.89 -3" radius="0.04" height="0.18" color="#8fb8e8" roughness="0.1"></a-cylinder>
+      <a-cylinder position="0.85 1.09 -3" radius="0.004" height="0.22" color="#4a9a4f"></a-cylinder>
+      <a-sphere position="0.85 1.21 -3" radius="0.035" color="#f48fb1"></a-sphere>
+      <a-cylinder position="0.82 1.07 -3" radius="0.004" height="0.18" color="#4a9a4f"></a-cylinder>
+      <a-sphere position="0.82 1.17 -3" radius="0.03" color="#ffd54f"></a-sphere>
+      <a-cylinder position="0.88 1.06 -3" radius="0.004" height="0.16" color="#4a9a4f"></a-cylinder>
+      <a-sphere position="0.88 1.15 -3" radius="0.03" color="#ffffff"></a-sphere>
+
+      <!-- Fruit bowl -->
+      <a-cone position="-0.85 0.835 -3" radius-bottom="0.05" radius-top="0.1" height="0.07" color="#ffffff" roughness="0.2"></a-cone>
+      <a-sphere position="-0.87 0.89 -3" radius="0.035" color="#ff9800"></a-sphere>
+      <a-sphere position="-0.82 0.89 -2.97" radius="0.035" color="#e53935"></a-sphere>
+      <a-sphere position="-0.83 0.89 -3.04" radius="0.035" color="#9ccc65"></a-sphere>
+
+      <!-- Chair 1 (back of the table, faces the table) -->
+      <a-box position="0 0.45 -3.8" width="0.5" height="0.05" depth="0.5" tex="type: wood; a: #b5733d; b: #5a3015"></a-box>
+      <a-box position="0 0.495 -3.8" width="0.44" height="0.04" depth="0.44" color="#f2a58e"></a-box>
+      <a-cylinder position="-0.2 0.2125 -3.6" radius="0.03" height="0.425" color="#4a2c12"></a-cylinder>
+      <a-cylinder position="0.2 0.2125 -3.6" radius="0.03" height="0.425" color="#4a2c12"></a-cylinder>
+      <a-cylinder position="-0.2 0.2125 -4.0" radius="0.03" height="0.425" color="#4a2c12"></a-cylinder>
+      <a-cylinder position="0.2 0.2125 -4.0" radius="0.03" height="0.425" color="#4a2c12"></a-cylinder>
+      <a-box position="0 0.725 -4.05" width="0.5" height="0.5" depth="0.05" tex="type: wood; a: #b5733d; b: #5a3015"></a-box>
+
+      <!-- Chair 2 (right end of table) -->
+      <a-box position="1.3 0.45 -3" width="0.5" height="0.05" depth="0.5" tex="type: wood; a: #b5733d; b: #5a3015"></a-box>
+      <a-box position="1.3 0.495 -3" width="0.44" height="0.04" depth="0.44" color="#f2a58e"></a-box>
+      <a-cylinder position="1.1 0.2125 -3.2" radius="0.03" height="0.425" color="#4a2c12"></a-cylinder>
+      <a-cylinder position="1.5 0.2125 -3.2" radius="0.03" height="0.425" color="#4a2c12"></a-cylinder>
+      <a-cylinder position="1.1 0.2125 -2.8" radius="0.03" height="0.425" color="#4a2c12"></a-cylinder>
+      <a-cylinder position="1.5 0.2125 -2.8" radius="0.03" height="0.425" color="#4a2c12"></a-cylinder>
+      <a-box position="1.55 0.725 -3" width="0.05" height="0.5" depth="0.5" tex="type: wood; a: #b5733d; b: #5a3015"></a-box>
+
+      <!-- Chair 3 (left end of table, faces chair 2) -->
+      <a-box position="-1.3 0.45 -3" width="0.5" height="0.05" depth="0.5" tex="type: wood; a: #b5733d; b: #5a3015"></a-box>
+      <a-box position="-1.3 0.495 -3" width="0.44" height="0.04" depth="0.44" color="#f2a58e"></a-box>
+      <a-cylinder position="-1.1 0.2125 -3.2" radius="0.03" height="0.425" color="#4a2c12"></a-cylinder>
+      <a-cylinder position="-1.5 0.2125 -3.2" radius="0.03" height="0.425" color="#4a2c12"></a-cylinder>
+      <a-cylinder position="-1.1 0.2125 -2.8" radius="0.03" height="0.425" color="#4a2c12"></a-cylinder>
+      <a-cylinder position="-1.5 0.2125 -2.8" radius="0.03" height="0.425" color="#4a2c12"></a-cylinder>
+      <a-box position="-1.55 0.725 -3" width="0.05" height="0.5" depth="0.5" tex="type: wood; a: #b5733d; b: #5a3015"></a-box>
+
+    </a-entity>
+
+    <!-- ===== CAMERA ===== -->
+    <a-entity position="0 1.6 1.3" rotation="-8 0 0" camera look-controls wasd-controls></a-entity>
+  </a-scene>
+
+  <!-- Sea life under the glass floor, and floating sparkles in the room -->
+  <script>
+    (function () {
+      var scene = document.querySelector('a-scene');
+      var seed = 11;
+      function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+      function between(a, b) { return a + rnd() * (b - a); }
+      function pick(list) { return list[Math.floor(rnd() * list.length)]; }
+      function add(tag, attrs, parent) {
+        var el = document.createElement(tag);
+        for (var k in attrs) { el.setAttribute(k, attrs[k]); }
+        (parent || scene).appendChild(el);
+        return el;
+      }
+
+      // Rocks
+      for (var r = 0; r < 8; r++) {
+        add('a-sphere', { position: between(-4.5, 4.5) + ' -2.45 ' + between(-5.5, 2.5), radius: between(0.15, 0.3),
+          scale: '1 0.6 1', color: pick(['#8d8d8d', '#7b7b7b', '#9a8f84']) });
+      }
+
+      // Corals
+      var coralColors = ['#ff7f7f', '#ffa94d', '#d77fd1', '#ff6f91', '#ffd166'];
+      for (var c = 0; c < 20; c++) {
+        var cx = between(-4.5, 4.5), cz = between(-5.5, 2.5), col = pick(coralColors);
+        for (var i = 0; i < 3; i++) {
+          var h = between(0.3, 0.8);
+          add('a-cone', { position: (cx + between(-0.15, 0.15)) + ' ' + (-2.5 + h / 2) + ' ' + (cz + between(-0.15, 0.15)),
+            'radius-bottom': 0.1, 'radius-top': 0.03, height: h, color: col,
+            rotation: between(-10, 10) + ' 0 ' + between(-10, 10) });
+        }
+      }
+
+      // Seaweed (sways slowly)
+      for (var s = 0; s < 16; s++) {
+        var sx = between(-4.6, 4.6), sz = between(-5.6, 2.6);
+        var w = add('a-entity', { position: sx + ' -2.5 ' + sz,
+          animation: 'property: rotation; from: 0 0 -6; to: 0 0 6; dir: alternate; loop: true; dur: ' + Math.floor(between(2200, 3800)) + '; easing: easeInOutSine' });
+        var sh = between(0.8, 1.4);
+        add('a-cylinder', { position: '0 ' + (sh / 2) + ' 0', radius: 0.035, height: sh, color: pick(['#2e8b57', '#3cb371', '#1f7a4a']) }, w);
+        add('a-cylinder', { position: '0.08 ' + (sh / 3) + ' 0', radius: 0.03, height: sh * 0.66, color: '#3cb371' }, w);
+      }
+
+      // Fish swimming left to right and right to left
+      function fish(y, z, dir, color, dur) {
+        var from = dir > 0 ? -4.3 : 4.3, to = dir > 0 ? 4.3 : -4.3;
+        var f = add('a-entity', { position: from + ' ' + y + ' ' + z, rotation: dir > 0 ? '0 0 0' : '0 180 0',
+          animation: 'property: position; from: ' + from + ' ' + y + ' ' + z + '; to: ' + to + ' ' + y + ' ' + z + '; dur: ' + dur + '; loop: true; easing: linear' });
+        add('a-sphere', { radius: 0.1, scale: '1.7 0.8 0.5', color: color }, f);
+        add('a-cone', { position: '-0.22 0 0', rotation: '0 0 -90', 'radius-bottom': 0.07, 'radius-top': 0, height: 0.12, color: color }, f);
+        add('a-sphere', { position: '0.12 0.03 0.045', radius: 0.012, color: '#111111' }, f);
+        add('a-sphere', { position: '0.12 0.03 -0.045', radius: 0.012, color: '#111111' }, f);
+      }
+      var fishColors = ['#ff8f00', '#ffca28', '#ef5350', '#42a5f5', '#ab47bc', '#26c6da'];
+      for (var f = 0; f < 10; f++) {
+        fish(between(-2.1, -0.5), between(-5.3, 2.3), f % 2 === 0 ? 1 : -1, pick(fishColors), Math.floor(between(14000, 26000)));
+      }
+
+      // Bubbles rising to the glass
+      for (var b = 0; b < 24; b++) {
+        var bx = between(-4.5, 4.5), bz = between(-5.5, 2.5);
+        add('a-sphere', { position: bx + ' -2.4 ' + bz, radius: between(0.02, 0.05),
+          material: 'color: #ffffff; opacity: 0.45; transparent: true; shader: flat',
+          animation: 'property: position; from: ' + bx + ' -2.4 ' + bz + '; to: ' + bx + ' -0.1 ' + bz + '; dur: ' + Math.floor(between(4000, 9000)) + '; delay: ' + Math.floor(between(0, 5000)) + '; loop: true; easing: linear' });
+      }
+
+      // Floating sparkles in the room
+      for (var p = 0; p < 30; p++) {
+        var px = between(-4.5, 4.5), py = between(0.4, 2.7), pz = between(-5.5, 2.5);
+        add('a-sphere', { position: px + ' ' + py + ' ' + pz, radius: between(0.008, 0.018),
+          material: 'color: #fff7d6; emissive: #fff7d6; emissiveIntensity: 1; shader: standard',
+          animation: 'property: position; to: ' + px + ' ' + (py + 0.25) + ' ' + pz + '; dir: alternate; loop: true; dur: ' + Math.floor(between(3000, 6500)) + '; easing: easeInOutSine' });
+      }
+
+      // Shadows for everything in the furniture group
+      scene.addEventListener('loaded', function () {
+        document.querySelectorAll('#furniture > *').forEach(function (el) {
+          if (el.tagName !== 'A-TEXT') { el.setAttribute('shadow', 'cast: true; receive: true'); }
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
